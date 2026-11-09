@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23e3261c'/%3E%3Cpath d='M18 17h28v30H18z' fill='none' stroke='white' stroke-width='5'/%3E%3Cpath d='m24 32 6 6 11-13' fill='none' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./styles.css?v=20261019-11">
+  <link rel="stylesheet" href="./styles.css?v=20261109-01">
 </head>
 <body>
   <aside class="sidebar" aria-label="Navegação principal">
@@ -338,9 +338,9 @@
         </nav>
         <section class="gn-results" aria-label="Indicadores consolidados">
           <div class="metric-grid gn-metric-grid">
-            <article class="metric-card"><i aria-hidden="true">▥</i><div><span id="admin-current-month-label">Realizado do mês</span><strong id="admin-realizado">0</strong><small>Soma do realizado em outubro</small></div></article>
-            <article class="metric-card"><i aria-hidden="true">↗</i><div><span>Tendência OUT-26</span><strong id="admin-tendencia">0</strong><small>Projeção original da M5</small></div></article>
-            <article class="metric-card"><i aria-hidden="true">◎</i><div><span>Meta OUT-26</span><strong id="admin-meta">0</strong><small>Soma das metas válidas</small></div></article>
+            <article class="metric-card"><i aria-hidden="true">▥</i><div><span id="admin-current-month-label">Realizado do mês</span><strong id="admin-realizado">0</strong><small id="admin-current-month-detail">Soma do realizado no mês atual</small></div></article>
+            <article class="metric-card"><i aria-hidden="true">↗</i><div><span id="admin-trend-month-label">Tendência do mês</span><strong id="admin-tendencia">0</strong><small>Projeção original da M5</small></div></article>
+            <article class="metric-card"><i aria-hidden="true">◎</i><div><span id="admin-target-month-label">Meta do mês</span><strong id="admin-meta">0</strong><small>Soma das metas válidas</small></div></article>
             <article class="metric-card featured"><i aria-hidden="true">◆</i><div><span>Atingimento projetado</span><strong id="admin-atingimento">0%</strong><small>Tendência válida ÷ Meta válida</small></div></article>
           </div>
         </section>
@@ -367,7 +367,7 @@
           <div class="admin-table-heading"><p class="overline">DETALHAMENTO POR PLATAFORMA E LOJA</p><span id="admin-pdv-count">0 PDVs no recorte atual</span></div>
           <div class="seller-table-wrap">
             <table class="seller-table admin-table">
-              <thead><tr id="admin-table-head"><th>Plataforma</th><th>Código</th><th>Regional</th><th>PDV</th><th>DDD</th><th>AGO-26</th><th>SET-26</th><th>OUT-26</th><th>Tendência</th><th>Meta</th><th>GAP</th><th>% Ating.</th><th>YTD25</th><th>YTD26</th><th>% YTD</th></tr></thead>
+              <thead><tr id="admin-table-head"><th>Plataforma</th><th>Código</th><th>Regional</th><th>PDV</th><th>DDD</th><th>M-2</th><th>M-1</th><th>Mês atual</th><th>Tendência</th><th>Meta</th><th>GAP</th><th>% Ating.</th><th>YTD25</th><th>YTD26</th><th>% YTD</th></tr></thead>
               <tbody id="admin-table-body"></tbody>
               <tfoot id="admin-table-total"></tfoot>
             </table>
@@ -513,6 +513,6 @@
   </div>
   <script src="./assets/jszip.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="./app.js?v=20261019-28"></script>
+  <script src="./app.js?v=20261109-01"></script>
 </body>
 </html>

@@ -50,3 +50,11 @@ test('browser does not load a bundled M5 data fallback', () => {
   assert.doesNotMatch(app, /m5-thiago-completa\.json/);
   assert.doesNotMatch(app, /suppliedProductSummaries/);
 });
+
+test('current M5 month is detected from the column immediately before TEND', () => {
+  assert.match(app, /monthlyResultColumns = monthColumns\.filter/);
+  assert.match(app, /m5\.realizado = monthlyResultColumns\.at\(-1\)/);
+  assert.match(app, /reportingMonthColumns = monthlyResultColumns\.slice\(-6\)/);
+  assert.doesNotMatch(app, /realizado: columnIndex\(mh, 'OUT-26'\)/);
+  assert.doesNotMatch(app, /totals\.months\.get\('OUT-26'\)/);
+});

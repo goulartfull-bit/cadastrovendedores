@@ -114,15 +114,17 @@ input[readonly],input:disabled{color:var(--odin-muted);background:var(--odin-neu
 body.comparison-compact .topbar{height:56px;padding:0 28px}
 body.comparison-compact .topbar-path{padding-left:0}
 body.comparison-compact .topbar-brand{padding-left:22px}
-body.comparison-compact .sidebar{top:60px;width:84px;padding:18px 12px 16px}
-body.comparison-compact .sidebar .brand{justify-content:center;padding:0 0 18px}
-body.comparison-compact .sidebar .brand-copy,body.comparison-compact .sidebar .nav-label,body.comparison-compact .sidebar .nav-item>span:last-child,body.comparison-compact .sidebar .nav-chevron,body.comparison-compact .sidebar .privacy-note>div{display:none}
-body.comparison-compact .sidebar nav{margin-top:16px}
-body.comparison-compact .sidebar .nav-submenu{padding-left:0}
-body.comparison-compact .sidebar .nav-item{justify-content:center;padding:12px 0}
-body.comparison-compact .sidebar .nav-analysis-child{margin-left:0;border-left:0}
-body.comparison-compact .sidebar .privacy-note{justify-content:center;padding:16px 0}
-body.comparison-compact main{margin-left:84px;padding-top:56px}
+body.comparison-compact .sidebar{top:60px}
+body.comparison-compact .sidebar.collapsed{width:84px;padding:18px 12px 16px}
+body.comparison-compact .sidebar.collapsed .brand{justify-content:center;padding:0 0 18px}
+body.comparison-compact .sidebar.collapsed .brand-copy,body.comparison-compact .sidebar.collapsed .nav-label,body.comparison-compact .sidebar.collapsed .nav-item>span:last-child,body.comparison-compact .sidebar.collapsed .nav-chevron,body.comparison-compact .sidebar.collapsed .privacy-note>div{display:none}
+body.comparison-compact .sidebar.collapsed nav{margin-top:16px}
+body.comparison-compact .sidebar.collapsed .nav-submenu{padding-left:0}
+body.comparison-compact .sidebar.collapsed .nav-item{justify-content:center;padding:12px 0}
+body.comparison-compact .sidebar.collapsed .nav-analysis-child{margin-left:0;border-left:0}
+body.comparison-compact .sidebar.collapsed .privacy-note{justify-content:center;padding:16px 0}
+body.comparison-compact main{padding-top:56px}
+body.comparison-compact .sidebar.collapsed~main{margin-left:84px}
 body.comparison-compact .page-shell{max-width:none;padding:14px 24px 32px}
 }
 body.comparison-compact #view-comparativo .view-header{min-height:88px;margin-bottom:10px;padding:14px 22px}
@@ -252,11 +254,15 @@ body[data-current-view="administrativo"] #view-administrativo .analytics-heading
 body[data-current-view="administrativo"] #view-administrativo .analytics-heading h2{font-size:1.35rem}
 body[data-current-view="administrativo"] #view-administrativo .analytics-heading>p{font-size:.76rem}
 body[data-current-view="administrativo"] #view-administrativo .product-score-grid{gap:8px}
-body[data-current-view="administrativo"] #view-administrativo .product-score-card{min-height:116px;padding:10px 12px;grid-template-rows:minmax(32px,auto) auto auto;gap:5px;border-radius:10px}
+body[data-current-view="administrativo"] #view-administrativo .product-score-card{min-height:116px;padding:10px 12px;grid-template-rows:minmax(32px,auto) auto auto;justify-content:stretch;gap:5px;border-radius:10px}
+body[data-current-view="administrativo"] #view-administrativo .product-score-card>header,body[data-current-view="administrativo"] #view-administrativo .product-metrics,body[data-current-view="administrativo"] #view-administrativo .score-bottom{width:100%;min-width:0;align-self:stretch}
+body[data-current-view="administrativo"] #view-administrativo .product-score-card>header{grid-template-columns:minmax(0,1fr) max-content}
+body[data-current-view="administrativo"] #view-administrativo .card-achievement{margin-left:auto}
 body[data-current-view="administrativo"] #view-administrativo .product-score-card h3{min-height:2em;font-size:.73rem}
 body[data-current-view="administrativo"] #view-administrativo .product-metrics>div{padding:0 6px}
 body[data-current-view="administrativo"] #view-administrativo .product-metrics dt{font-size:.54rem}
 body[data-current-view="administrativo"] #view-administrativo .product-metrics dd{font-size:.78rem}
+body[data-current-view="administrativo"] #view-administrativo .score-bottom{justify-content:center}
 body[data-current-view="administrativo"] #view-administrativo .score-change{padding:3px 7px;font-size:.56rem}
 body[data-current-view="administrativo"] #view-administrativo .admin-table-heading{height:38px;padding:7px 12px}
 body[data-current-view="administrativo"] #view-administrativo .admin-table-card .seller-table-wrap{max-height:390px;overflow-x:auto}

@@ -65,6 +65,9 @@ const adminTendencia = document.querySelector('#admin-tendencia');
 const adminAtingimento = document.querySelector('#admin-atingimento');
 const adminMeta = document.querySelector('#admin-meta');
 const adminCurrentMonthLabel = document.querySelector('#admin-current-month-label');
+const adminCurrentMonthDetail = document.querySelector('#admin-current-month-detail');
+const adminTrendMonthLabel = document.querySelector('#admin-trend-month-label');
+const adminTargetMonthLabel = document.querySelector('#admin-target-month-label');
 const adminViewSubtitle = document.querySelector('#admin-view-subtitle');
 const gnRealizado = document.querySelector('#gn-realizado');
 const gnTendencia = document.querySelector('#gn-tendencia');
@@ -911,6 +914,11 @@ function normalizeMonthHeader(value) {
   return match ? `${match[1]}-${match[2]}` : '';
 }
 
+function monthNamePtBr(label) {
+  const names = { JAN: 'janeiro', FEV: 'fevereiro', MAR: 'março', ABR: 'abril', MAI: 'maio', JUN: 'junho', JUL: 'julho', AGO: 'agosto', SET: 'setembro', OUT: 'outubro', NOV: 'novembro', DEZ: 'dezembro' };
+  return names[String(label || '').split('-')[0]] || 'mês atual';
+}
+
 function numericValue(value) {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
   const parsed = Number(String(value ?? '').replace(/\./g, '').replace(',', '.'));
@@ -946,16 +954,18 @@ function parseAdministrativeWorkbook(workbook, sourceFile) {
   const th = metaRows[metaHeaderRow];
   const m5 = {
     plataforma: columnIndex(mh, 'PLATAFORMA'), codigo: columnIndex(mh, 'COD_AMDOCS'), pdv: columnIndex(mh, 'PDV_NICKNAME'), ddd: columnIndex(mh, 'FILIAL'),
-    realizado: columnIndex(mh, 'OUT-26'), tendencia: columnIndex(mh, 'TEND'), meta: columnIndex(mh, 'META'), gap: columnIndex(mh, 'GAP'),
+    realizado: -1, tendencia: columnIndex(mh, 'TEND'), meta: columnIndex(mh, 'META'), gap: columnIndex(mh, 'GAP'),
     atingimento: columnIndex(mh, '%ATING'), ytd25: columnIndex(mh, 'YTD25'), ytd26: columnIndex(mh, 'YTD26.'), ytd: columnIndex(mh, '%YTD')
   };
+  const fallbackM5 = { plataforma: 1, codigo: 2, pdv: 3, ddd: 4, realizado: 10, tendencia: 11, meta: 12, gap: 13, atingimento: 14, ytd25: 28, ytd26: 29, ytd: 30 };
+  for (const key of Object.keys(m5)) if (key !== 'realizado' && m5[key] < 0) m5[key] = fallbackM5[key];
   const monthColumns = mh
     .map((cell, index) => ({ label: normalizeMonthHeader(cell), index }))
     .filter((item) => item.label);
-  const reportingMonthLabels = new Set(['MAI-26', 'JUN-26', 'JUL-26', 'AGO-26', 'SET-26', 'OUT-26']);
-  const reportingMonthColumns = monthColumns.filter((month) => reportingMonthLabels.has(month.label) && month.index <= m5.realizado);
+  const monthlyResultColumns = monthColumns.filter((month) => month.index > m5.ddd && (m5.tendencia < 0 || month.index < m5.tendencia));
+  m5.realizado = monthlyResultColumns.at(-1)?.index ?? -1;
+  const reportingMonthColumns = monthlyResultColumns.slice(-6);
   const currentMonthLabel = reportingMonthColumns.at(-1)?.label || 'Mês atual';
-  const fallbackM5 = { plataforma: 1, codigo: 2, pdv: 3, ddd: 4, realizado: 10, tendencia: 11, meta: 12, gap: 13, atingimento: 14, ytd25: 28, ytd26: 29, ytd: 30 };
   for (const key of Object.keys(m5)) if (m5[key] < 0) m5[key] = fallbackM5[key];
   const metaCodeFound = columnIndex(th, 'CODIGO AGENTE');
   const metaManagerFound = columnIndex(th, 'GN');
@@ -1139,7 +1149,17 @@ function recentMonthLabels(rows) {
   });
 }
 
-const gnReportingMonths = ['MAI-26', 'JUN-26', 'JUL-26', 'AGO-26', 'SET-26', 'OUT-26'];
+function gnReportingMonths(rows) {
+  const labels = [];
+  for (const row of rows) {
+    const data = row.data || row;
+    for (const month of Array.isArray(data.history) ? data.history : []) {
+      const label = String(month.label || '').trim();
+      if (label && !labels.includes(label)) labels.push(label);
+    }
+  }
+  return labels.slice(-6);
+}
 const gnProductLabels = new Map([
   ['CONTA', 'CONTA'],
   ['MIG PRE CONTA', 'MIG_PRÉ/CONTA'],
@@ -1181,17 +1201,19 @@ function renderGnResults() {
       && (!allowedRegions.size || allowedRegions.has(regionByCode.get(code)))
       && (!allowedCodes.size || allowedCodes.has(code));
   });
+  const reportingMonths = gnReportingMonths(validRows);
+  const currentMonth = reportingMonths.at(-1) || 'Mês atual';
   const platforms = new Map();
   for (const row of validRows) {
     const data = row.data || row;
     const platform = canonicalGnProduct(data.plataforma);
     if (!platform) continue;
     if (!platforms.has(platform)) {
-      platforms.set(platform, { platform, months: new Map(gnReportingMonths.map((month) => [month, 0])), tendencia: 0, meta: 0 });
+      platforms.set(platform, { platform, months: new Map(reportingMonths.map((month) => [month, 0])), tendencia: 0, meta: 0 });
     }
     const summary = platforms.get(platform);
     const history = new Map((Array.isArray(data.history) ? data.history : []).map((month) => [String(month.label || '').trim(), numericValue(month.value)]));
-    for (const month of gnReportingMonths) summary.months.set(month, summary.months.get(month) + numericValue(history.get(month)));
+    for (const month of reportingMonths) summary.months.set(month, summary.months.get(month) + numericValue(history.get(month)));
     summary.tendencia += numericValue(data.tendencia);
     summary.meta += numericValue(data.meta);
   }
@@ -1205,22 +1227,22 @@ function renderGnResults() {
     const achievement = hasValidMeta ? summary.tendencia / summary.meta : null;
     const achievementClass = !hasValidMeta ? '' : achievement >= 1 ? 'positive' : achievement >= .9 ? 'warning' : 'negative';
     const tr = document.createElement('tr');
-    tr.innerHTML = `<th scope="row">${escapeHtml(summary.platform)}</th>${gnReportingMonths.map((month) => `<td>${formatNumber(summary.months.get(month), 0)}</td>`).join('')}<td>${formatNumber(summary.tendencia, 0)}</td><td>${formatNumber(summary.meta, 0)}</td><td>${hasValidMeta ? formatNumber(gap, 0) : '—'}</td><td><strong class="achievement-value ${achievementClass}">${hasValidMeta ? formatPercent(achievement) : '—'}</strong></td>`;
+    tr.innerHTML = `<th scope="row">${escapeHtml(summary.platform)}</th>${reportingMonths.map((month) => `<td>${formatNumber(summary.months.get(month), 0)}</td>`).join('')}<td>${formatNumber(summary.tendencia, 0)}</td><td>${formatNumber(summary.meta, 0)}</td><td>${hasValidMeta ? formatNumber(gap, 0) : '—'}</td><td><strong class="achievement-value ${achievementClass}">${hasValidMeta ? formatPercent(achievement) : '—'}</strong></td>`;
     gnResultsBody?.appendChild(tr);
   }
   const totals = summaries.reduce((result, summary) => {
-    for (const month of gnReportingMonths) result.months.set(month, result.months.get(month) + summary.months.get(month));
+    for (const month of reportingMonths) result.months.set(month, result.months.get(month) + summary.months.get(month));
     result.tendencia += summary.tendencia;
     if (summary.meta >= 1) {
       result.meta += summary.meta;
     }
     return result;
-  }, { months: new Map(gnReportingMonths.map((month) => [month, 0])), tendencia: 0, meta: 0 });
+  }, { months: new Map(reportingMonths.map((month) => [month, 0])), tendencia: 0, meta: 0 });
   const totalGap = Math.abs(totals.tendencia - totals.meta);
   const totalAchievement = totals.meta ? totals.tendencia / totals.meta : 0;
   const totalAchievementClass = totalAchievement >= 1 ? 'positive' : totalAchievement >= .9 ? 'warning' : 'negative';
-  if (gnResultsTotal) gnResultsTotal.innerHTML = summaries.length ? `<tr><th>Total Geral</th>${gnReportingMonths.map((month) => `<td>${formatNumber(totals.months.get(month), 0)}</td>`).join('')}<td>${formatNumber(totals.tendencia, 0)}</td><td>${formatNumber(totals.meta, 0)}</td><td>${formatNumber(totalGap, 0)}</td><td><strong class="achievement-value ${totalAchievementClass}">${formatPercent(totalAchievement)}</strong></td></tr>` : '';
-  if (gnRealizado) gnRealizado.textContent = formatNumber(totals.months.get('OUT-26'), 0);
+  if (gnResultsTotal) gnResultsTotal.innerHTML = summaries.length ? `<tr><th>Total Geral</th>${reportingMonths.map((month) => `<td>${formatNumber(totals.months.get(month), 0)}</td>`).join('')}<td>${formatNumber(totals.tendencia, 0)}</td><td>${formatNumber(totals.meta, 0)}</td><td>${formatNumber(totalGap, 0)}</td><td><strong class="achievement-value ${totalAchievementClass}">${formatPercent(totalAchievement)}</strong></td></tr>` : '';
+  if (gnRealizado) gnRealizado.textContent = formatNumber(totals.months.get(currentMonth), 0);
   if (gnTendencia) gnTendencia.textContent = formatNumber(totals.tendencia, 0);
   if (gnMeta) gnMeta.textContent = formatNumber(totals.meta, 0);
   if (gnAtingimento) {
@@ -1293,6 +1315,9 @@ function renderAdministrative() {
   adminMeta.textContent = formatNumber(meta);
   adminAtingimento.textContent = meta ? formatPercent(tendencia / meta) : '0%';
   adminCurrentMonthLabel.textContent = `Realizado ${currentMonth}`;
+  adminCurrentMonthDetail.textContent = `Soma do realizado em ${monthNamePtBr(currentMonth)}`;
+  adminTrendMonthLabel.textContent = `Tendência ${currentMonth}`;
+  adminTargetMonthLabel.textContent = `Meta ${currentMonth}`;
   const selectedManagerNames = managers.size ? [...managers] : ['Todos os gestores'];
   const periodStart = monthLabels[0] || '—';
   const periodEnd = monthLabels.at(-1) || '—';
@@ -1781,13 +1806,14 @@ async function showView(viewName, updateHash = true) {
   const target = document.querySelector(`[data-view="${viewName}"]`);
   if (!target) return;
   const previousView = document.body.dataset.currentView || '';
+  const compactAnalyticsViews = ['administrativo', 'comparativo', 'comparativo-loja'];
   document.body.dataset.currentView = viewName;
   if (window.innerWidth > 820) {
-    if (viewName === 'administrativo') sidebar.classList.add('collapsed');
-    else if (previousView === 'administrativo' && localStorage.getItem('gestao-sidebar-collapsed') !== 'true') sidebar.classList.remove('collapsed');
+    if (compactAnalyticsViews.includes(viewName) && !compactAnalyticsViews.includes(previousView)) sidebar.classList.add('collapsed');
+    else if (!compactAnalyticsViews.includes(viewName) && compactAnalyticsViews.includes(previousView) && localStorage.getItem('gestao-sidebar-collapsed') !== 'true') sidebar.classList.remove('collapsed');
     menuButton.setAttribute('aria-expanded', String(!sidebar.classList.contains('collapsed')));
   }
-  document.body.classList.toggle('comparison-compact', viewName === 'comparativo');
+  document.body.classList.toggle('comparison-compact', viewName === 'comparativo' || viewName === 'comparativo-loja');
   document.querySelectorAll('.app-view').forEach((view) => {
     const active = view === target;
     view.hidden = !active;
