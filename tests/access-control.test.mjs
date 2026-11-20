@@ -25,6 +25,13 @@ test('existing administrators can sign in before the profile migration is deploy
   assert.match(app, /access_role: 'ADMINISTRADOR', legacy: true/);
 });
 
+test('legacy backend loads real managers from M5 without allowing unsafe saves', () => {
+  assert.match(app, /async function loadLegacyAccessCatalog/);
+  assert.match(app, /administrativo_m5\?select=manager,codigo,data/);
+  assert.match(app, /accessManagers = catalog\.managers/);
+  assert.match(app, /if \(!accessBackendSupportsScopes\) throw new Error/);
+});
+
 test('access form includes role, GN, multiple stores and menu permissions', () => {
   for (const expected of ['ADMINISTRADOR', 'GERENTE_NEGOCIO', 'LOJA', 'access-store-list', 'administrativo', 'gestao-banco']) {
     assert.ok(html.includes(expected), `missing ${expected}`);

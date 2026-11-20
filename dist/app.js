@@ -132,6 +132,7 @@ let accessManagers = [];
 let accessStores = [];
 let editingAccessUser = null;
 let currentAccessProfile = null;
+let accessBackendSupportsScopes = false;
 const accessSelectedStoreCodes = new Set();
 let administrativeRows = [];
 let pendingAdministrativeImport = null;
@@ -1736,19 +1737,65 @@ function renderAccessUsers() {
   accessEmpty.hidden = accessUsers.length > 0;
 }
 
+async function loadLegacyAccessCatalog() {
+  const rows = [];
+  for (let offset = 0; ; offset += 1000) {
+    const page = await apiRequest('/rest/v1/administrativo_m5?select=manager,codigo,data&order=id.asc', { headers: { Range: `${offset}-${offset + 999}` } }, true) || [];
+    rows.push(...page);
+    if (page.length < 1000) break;
+  }
+  let regions = [];
+  try {
+    regions = await apiRequest('/rest/v1/store_regions?select=code,regional', {}, true) || [];
+  } catch {
+    regions = defaultStoreRegions.map(([code, regional]) => ({ code, regional }));
+  }
+  const regionByCode = new Map(regions.map((item) => [String(item.code || '').trim().toUpperCase(), item.regional]));
+  const stores = new Map();
+  for (const row of rows) {
+    const code = String(row.codigo || row.data?.codigo || '').trim().toUpperCase();
+    const manager = String(row.manager || row.data?.manager || '').trim();
+    if (!code || !manager || stores.has(code)) continue;
+    stores.set(code, {
+      code,
+      pdv: String(row.data?.pdv || 'Sem nome').trim(),
+      regional: regionByCode.get(code) || 'Sem regional',
+      manager
+    });
+  }
+  return {
+    managers: [...new Set(rows.map((row) => String(row.manager || row.data?.manager || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    stores: [...stores.values()].sort((a, b) => a.code.localeCompare(b.code, 'pt-BR'))
+  };
+}
+
 async function loadAccessUsers() {
   refreshAccessButton.disabled = true;
   try {
     const result = await accessApi();
-    accessUsers = result?.users || [];
-    accessManagers = result?.managers || [];
-    accessStores = result?.stores || [];
+    accessBackendSupportsScopes = Array.isArray(result?.managers) && Array.isArray(result?.stores);
+    accessUsers = (result?.users || []).map((user) => user.access_role ? user : ({
+      ...user,
+      access_role: 'ADMINISTRADOR',
+      manager: null,
+      store_codes: [],
+      permissions: { acoes: true, vendedores: true, 'bd-vendedores': true, administrativo: true, 'gestao-banco': true, acessos: true }
+    }));
+    if (accessBackendSupportsScopes) {
+      accessManagers = result.managers;
+      accessStores = result.stores;
+    } else {
+      const catalog = await loadLegacyAccessCatalog();
+      accessManagers = catalog.managers;
+      accessStores = catalog.stores;
+    }
     const managerSelect = accessManagerField.querySelector('select');
     const currentManager = managerSelect.value;
     managerSelect.innerHTML = `<option value="">Selecione um gestor</option>${accessManagers.map((manager) => `<option value="${escapeHtml(manager)}">${escapeHtml(manager)}</option>`).join('')}`;
     managerSelect.value = currentManager;
     renderAccessStoreOptions(accessStoreSearch.value);
     renderAccessUsers();
+    if (!accessBackendSupportsScopes) showToast('Gestores carregados da M5. A migração de permissões ainda precisa ser aplicada para salvar perfis GN ou Loja.');
   } catch (error) {
     showToast(error.message || 'Não foi possível carregar os usuários.');
   } finally {
@@ -1904,6 +1951,7 @@ accessForm.addEventListener('submit', async (event) => {
   const submit = accessForm.querySelector('button[type="submit"]');
   submit.disabled = true;
   try {
+    if (!accessBackendSupportsScopes) throw new Error('A lista foi carregada, mas o backend de permissões ainda não foi atualizado. Aplique a migração e publique a função manage-users antes de salvar.');
     const payload = accessPayloadFromForm();
     if (payload.access_role === 'LOJA' && !payload.store_codes.length) throw new Error('Selecione pelo menos uma loja autorizada.');
     await accessApi(editingAccessUser ? 'PATCH' : 'POST', payload);
