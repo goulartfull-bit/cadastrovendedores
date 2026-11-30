@@ -2121,14 +2121,47 @@ logoutButton.addEventListener('click', () => {
   showToast('Acesso encerrado.');
 });
 
+function formatStoreCnpj(cnpj) {
+  return String(cnpj || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+}
+
+// CNPJs fornecidos para as lojas existentes, enquanto a migração não está disponível.
+const registrationStoreCnpjs = new Map([
+  ['EK0V', '08790524000135'],
+  ['360O', '08790524000216'],
+  ['Q1LW', '08790524000305'],
+  ['AHF9', '08790524000488'],
+  ['X0JU', '08790524000569'],
+  ['B2UT', '08790524000640'],
+  ['1OAE', '08790524000720'],
+  ['DE3E', '08790524000801'],
+  ['XMI3', '08790524000992'],
+  ['TMHN', '08790524001026'],
+  ['JFZ4', '08790524001107'],
+  ['3EAZ', '08790524001298'],
+  ['QNRC', '08790524001450'],
+]);
+
+form.elements.namedItem('codigo').addEventListener('change', (event) => {
+  form.elements.namedItem('cnpj').value = formatStoreCnpj(registrationStoreCnpjs.get(event.target.value));
+});
+
 async function loadRegistrationStoreCodes() {
   const field = form.elements.namedItem('codigo');
   let codes;
   try {
-    const stores = await apiRequest('/rest/v1/rpc/list_registration_store_codes');
+    const stores = await apiRequest('/rest/v1/rpc/list_registration_stores');
+    for (const { code, cnpj } of stores) {
+      if (cnpj) registrationStoreCnpjs.set(code, cnpj);
+    }
     codes = stores.map(({ code }) => code);
   } catch {
-    codes = defaultStoreRegions.map(([code]) => code);
+    try {
+      const stores = await apiRequest('/rest/v1/rpc/list_registration_store_codes');
+      codes = stores.map(({ code }) => code);
+    } catch {
+      codes = defaultStoreRegions.map(([code]) => code);
+    }
   }
   const selectedCode = field.value;
   for (const code of [...new Set(codes)].sort()) {
@@ -2137,6 +2170,10 @@ async function loadRegistrationStoreCodes() {
     }
   }
   field.value = selectedCode;
+  const cnpjField = form.elements.namedItem('cnpj');
+  if (selectedCode && !cnpjField.value) {
+    cnpjField.value = formatStoreCnpj(registrationStoreCnpjs.get(selectedCode));
+  }
 }
 
 async function initializeApp() {
