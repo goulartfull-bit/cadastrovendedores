@@ -268,6 +268,7 @@ async function loadCurrentAccessProfile() {
 
 function hasViewPermission(viewName) {
   if (viewName === 'cadastro') return true;
+  if (viewName === 'chamado-cadastro-loja') return hasViewPermission('gestao-banco');
   if (viewName === 'comparativo' || viewName === 'comparativo-loja') return currentAccessProfile?.permissions?.administrativo === true;
   return currentAccessProfile?.permissions?.[viewName] === true;
 }
@@ -727,7 +728,7 @@ async function downloadSgt3(sourceData = null, triggerButton = sgt3Button) {
 }
 
 function validateNetSalesData(data, useFormValidation = false) {
-  const required = ['login', 'nome', 'rg', 'cpf', 'razao_social', 'cnpj', 'netsales_tipo', 'netsales_diretoria', 'netsales_equipe', 'netsales_tipo_empresa', 'netsales_supervisor_login', 'netsales_supervisor_nome', 'netsales_perfil', 'netsales_duo', 'netsales_base', 'netsales_cidade', 'netsales_retira_citrix', 'netsales_suporte_oc'];
+  const required = ['login', 'nome', 'rg', 'cpf', 'razao_social', 'cnpj', 'netsales_tipo', 'netsales_diretoria', 'netsales_tipo_empresa', 'netsales_perfil', 'netsales_duo', 'netsales_base', 'netsales_cidade', 'netsales_retira_citrix', 'netsales_suporte_oc'];
   const missing = required.find((name) => !String(data[name] || '').trim());
   if (!missing) return true;
   if (useFormValidation) {
@@ -1635,7 +1636,60 @@ async function saveStoreRegion(event) {
   }
 }
 
-const viewLabels = { cadastro: 'Novo vendedor', acoes: 'Revisão do cadastro', vendedores: 'Vendedores cadastrados', 'bd-vendedores': 'BD de dados vendedor', acessos: 'Controle de acesso', administrativo: 'Análise de Resultado', comparativo: 'Comparativo Regional', 'comparativo-loja': 'Comparativo Loja', 'gestao-banco': 'Gestão Banco de dados' };
+const storeCatalogForm = document.querySelector('#store-catalog-form');
+const storeCatalogStatus = document.querySelector('#store-catalog-status');
+const storeCatalogList = document.querySelector('#store-catalog-list');
+const storeCatalogSubmit = storeCatalogForm.querySelector('button[type="submit"]');
+
+async function loadStoreCatalog() {
+  storeCatalogSubmit.disabled = true;
+  storeCatalogStatus.textContent = 'Carregando lojas…';
+  storeCatalogList.replaceChildren();
+  try {
+    const stores = await apiRequest('/rest/v1/store_catalog?select=name,city,code&order=name.asc,code.asc', {}, true);
+    for (const { name, city, code } of stores) {
+      const row = document.createElement('tr');
+      for (const value of [name, city, code]) row.insertCell().textContent = value;
+      storeCatalogList.appendChild(row);
+    }
+    storeCatalogStatus.textContent = stores.length ? '' : 'Nenhuma loja cadastrada.';
+    storeCatalogSubmit.disabled = false;
+  } catch {
+    storeCatalogStatus.textContent = 'Não foi possível carregar o cadastro de lojas.';
+  }
+}
+
+storeCatalogForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (storeCatalogSubmit.disabled || !hasViewPermission('chamado-cadastro-loja')) return;
+  const data = new FormData(storeCatalogForm);
+  const name = data.get('name').trim();
+  const city = data.get('city').trim();
+  const code = data.get('code').trim().toUpperCase();
+  if (!name || !city || !/^[A-Z0-9]{1,12}$/.test(code)) {
+    storeCatalogStatus.textContent = 'Preencha o nome, a cidade e um código válido.';
+    return;
+  }
+  storeCatalogSubmit.disabled = true;
+  storeCatalogStatus.textContent = 'Salvando loja…';
+  try {
+    await apiRequest('/rest/v1/store_catalog', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ name, city, code })
+    }, true);
+    storeCatalogForm.reset();
+    showToast('Loja cadastrada.');
+    await loadStoreCatalog();
+  } catch (error) {
+    storeCatalogStatus.textContent = /duplicate key/i.test(error.message)
+      ? 'Esse código de loja já está cadastrado.'
+      : 'Não foi possível salvar a loja.';
+    storeCatalogSubmit.disabled = false;
+  }
+});
+
+const viewLabels = { cadastro: 'Novo vendedor', acoes: 'Revisão do cadastro', vendedores: 'Vendedores cadastrados', 'bd-vendedores': 'BD de dados vendedor', acessos: 'Controle de acesso', administrativo: 'Análise de Resultado', comparativo: 'Comparativo Regional', 'comparativo-loja': 'Comparativo Loja', 'gestao-banco': 'Gestão Banco de dados', 'chamado-cadastro-loja': 'Chamado Cadastro Loja' };
 
 async function accessApi(method = 'GET', body = null) {
   const session = getSession();
@@ -1839,7 +1893,7 @@ function updateAuthUi() {
 }
 
 async function showView(viewName, updateHash = true) {
-  const gnViews = ['acoes', 'vendedores', 'bd-vendedores', 'acessos', 'administrativo', 'comparativo', 'comparativo-loja', 'gestao-banco'];
+  const gnViews = ['acoes', 'vendedores', 'bd-vendedores', 'acessos', 'administrativo', 'comparativo', 'comparativo-loja', 'gestao-banco', 'chamado-cadastro-loja'];
   if (gnViews.includes(viewName) && !getSession()) {
     openAuth(viewName);
     return;
@@ -1889,6 +1943,7 @@ async function showView(viewName, updateHash = true) {
   if (viewName === 'comparativo') { await loadAdministrative(); renderRegionalComparison(); }
   if (viewName === 'comparativo-loja') { await loadAdministrative(); renderStoreComparison(); }
   if (viewName === 'gestao-banco') await loadStoreRegions();
+  if (viewName === 'chamado-cadastro-loja') await loadStoreCatalog();
   if (viewName === 'acoes') reviewName.textContent = form.elements.nome.value || 'Novo vendedor';
   if (updateHash) history.replaceState(null, '', `#${viewName}`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2066,7 +2121,26 @@ logoutButton.addEventListener('click', () => {
   showToast('Acesso encerrado.');
 });
 
+async function loadRegistrationStoreCodes() {
+  const field = form.elements.namedItem('codigo');
+  let codes;
+  try {
+    const stores = await apiRequest('/rest/v1/rpc/list_registration_store_codes');
+    codes = stores.map(({ code }) => code);
+  } catch {
+    codes = defaultStoreRegions.map(([code]) => code);
+  }
+  const selectedCode = field.value;
+  for (const code of [...new Set(codes)].sort()) {
+    if (code && ![...field.options].some((option) => option.value === code)) {
+      field.add(new Option(code, code));
+    }
+  }
+  field.value = selectedCode;
+}
+
 async function initializeApp() {
+  void loadRegistrationStoreCodes();
   updateAuthUi();
   if (getSession()) await loadCurrentAccessProfile();
   else applyAccessNavigation();
@@ -2078,7 +2152,11 @@ initializeApp();
 function setFields(values, notify = true) {
   for (const [name, value] of Object.entries(values || {})) {
     const field = form.elements.namedItem(name);
-    if (field && typeof value === 'string' && !field.disabled) field.value = value;
+    if (!field || typeof value !== 'string' || field.disabled) continue;
+    if (name === 'codigo' && value && ![...field.options].some((option) => option.value === value)) {
+      field.add(new Option(value, value));
+    }
+    field.value = value;
   }
   if (notify) showToast('Campos atualizados.');
   return Object.fromEntries(new FormData(form));

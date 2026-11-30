@@ -36,6 +36,9 @@
           <a class="nav-item nav-subitem nav-analysis-child" href="#comparativo" data-view-link="comparativo"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V4M16 19v-7M22 19H2"/></svg></span><span>Comparativo</span></a>
           <a class="nav-item nav-subitem nav-analysis-child" href="#comparativo-loja" data-view-link="comparativo-loja"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 12h2M13 12h2M9 16h2M13 16h2"/></svg></span><span>Comparativo Loja</span></a>
           <a class="nav-item nav-subitem" href="#gestao-banco" data-view-link="gestao-banco"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3ZM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M15 13h6M18 10v6"/></svg></span><span>Gestão Banco de dados</span></a>
+          <div class="nav-submenu" role="group" aria-label="Gestão Banco de dados">
+            <a class="nav-item nav-subitem" href="#chamado-cadastro-loja" data-view-link="chamado-cadastro-loja">Chamado Cadastro Loja</a>
+          </div>
         </div>
       </div>
     </nav>
@@ -60,9 +63,6 @@
           <p class="overline">GESTÃO DE ACESSOS · NOVO REGISTRO</p>
           <h1 id="page-title">Criação de cadastro</h1>
           <p>Revise os dados do vendedor e copie o cadastro pronto para encaminhamento.</p>
-        </div>
-        <div class="hero-badge" aria-label="Código da operação JFZ4">
-          <span>Código</span><strong>JFZ4</strong>
         </div>
       </section>
 
@@ -98,7 +98,7 @@
           </div>
           <div class="field-grid">
             <label class="field">CNPJ<input name="cnpj" value="08.790.524/0011-07" required inputmode="numeric"></label>
-            <label class="field">Código<input name="codigo" value="JFZ4" required></label>
+            <label class="field">Código Loja<select name="codigo" required><option value="">Selecione o código da loja</option></select></label>
             <label class="field">Regional
               <select name="regional" required>
                 <option>BA/SE</option><option selected>CO</option><option>MG</option><option>NE</option><option>NO</option>
@@ -174,10 +174,10 @@
               </select>
             </label>
             <label class="field">Diretoria / canal<input name="netsales_diretoria" value="COMERCIAL / AGENTE AUTORIZADO" required></label>
-            <label class="field">Equipe de vendas<input name="netsales_equipe" placeholder="Nome da equipe padrão" required></label>
+            <label class="field">Equipe de vendas (opcional)<input name="netsales_equipe" placeholder="Nome da equipe padrão"></label>
             <label class="field">Tipo de empresa<select name="netsales_tipo_empresa" required><option>PRÓPRIA</option><option selected>TERCEIRA</option></select></label>
-            <label class="field">Login do supervisor<input name="netsales_supervisor_login" placeholder="Login NET ativo" required></label>
-            <label class="field">Nome do supervisor<input name="netsales_supervisor_nome" placeholder="Responsável pela equipe" required></label>
+            <label class="field">Login do supervisor (opcional)<input name="netsales_supervisor_login" placeholder="Login NET ativo"></label>
+            <label class="field">Nome do supervisor (opcional)<input name="netsales_supervisor_nome" placeholder="Responsável pela equipe"></label>
             <label class="field">Perfil NetSales<select name="netsales_perfil" required><option>ASSISTENTE_CANAL</option><option>BACKOFFICE_CRN</option><option>COMERCIAL_BKO_BACKLOG</option><option>GESTOR</option><option>PLANEJAMENTO COMERCIAL</option><option>SUPERVISOR</option><option selected>VENDEDOR</option><option>VENDEDOR_EBT</option><option>NÃO SE APLICA</option></select></label>
             <label class="field">Autenticação DUO<select name="netsales_duo" required><option selected>DUO MOBILE</option><option>DUO DESKTOP</option></select></label>
             <label class="field">Base de acesso<input name="netsales_base" value="TODAS AS BASES" required></label>
@@ -490,6 +490,29 @@
           </div>
         </section>
       </section>
+      <section class="app-view" id="view-chamado-cadastro-loja" data-view="chamado-cadastro-loja" hidden>
+        <header class="view-header">
+          <div><p class="overline">ADMINISTRAÇÃO · GESTÃO BANCO DE DADOS</p><h1>Chamado Cadastro Loja</h1></div>
+        </header>
+        <section class="form-card">
+          <h2>Cadastrar loja</h2>
+          <form id="store-catalog-form" class="form-grid">
+            <label class="field">Loja<input name="name" maxlength="100" required></label>
+            <label class="field">Cidade<input name="city" maxlength="100" required></label>
+            <label class="field">Código da loja<input name="code" maxlength="12" pattern="[A-Za-z0-9]{1,12}" required></label>
+            <button class="button primary" type="submit" disabled>Salvar loja</button>
+          </form>
+          <p id="store-catalog-status" role="status"></p>
+          <div class="seller-card">
+            <div class="seller-table-wrap">
+              <table class="seller-table" aria-label="Lojas cadastradas">
+                <thead><tr><th scope="col">Loja</th><th scope="col">Cidade</th><th scope="col">Código da loja</th></tr></thead>
+                <tbody id="store-catalog-list"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </section>
     </div>
   </main>
 
@@ -513,6 +536,6 @@
   </div>
   <script src="./assets/jszip.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="./app.js?v=20261119-01"></script>
+  <script src="./app.js?v=20261130-04"></script>
 </body>
 </html>
