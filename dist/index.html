@@ -297,8 +297,17 @@
                 <label><input name="access_role" type="radio" value="ADMINISTRADOR" required><span><strong>Administrador</strong><small>Acesso completo e gestão de permissões.</small></span></label>
                 <label><input name="access_role" type="radio" value="GERENTE_NEGOCIO" required><span><strong>Gerente de Negócio</strong><small>Resultados das lojas vinculadas ao GN.</small></span></label>
                 <label><input name="access_role" type="radio" value="LOJA" required><span><strong>Loja</strong><small>Somente lojas explicitamente autorizadas.</small></span></label>
+                <div id="access-regional-role" hidden>
+                  <label><input name="access_role" type="radio" value="REGIONAL" required disabled><span><strong>Regional</strong><small>Acesso às lojas da regional selecionada.</small></span></label>
+                </div>
               </div></fieldset>
               <label class="field access-scope" id="access-manager-field" hidden>Selecionar GN<select name="manager"><option value="">Selecione um gestor</option></select></label>
+              <div id="access-regional-field" hidden>
+                <label class="field">Selecionar regional
+                  <select name="regional" aria-describedby="access-regional-codes"><option value="">Selecione uma regional</option></select>
+                </label>
+                <small id="access-regional-codes" role="status"></small>
+              </div>
               <fieldset class="access-fieldset access-scope" id="access-stores-field" hidden><legend>Selecionar lojas autorizadas</legend>
                 <input class="access-store-search" id="access-store-search" type="search" placeholder="Buscar por código ou nome da loja">
                 <div class="access-store-list" id="access-store-list"></div><small class="access-selected-count" id="access-selected-count">0 lojas selecionadas</small>
@@ -536,6 +545,6 @@
   </div>
   <script src="./assets/jszip.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="./app.js?v=20261130-05"></script>
+  <script src="./app.js?v=20261130-07"></script>
 </body>
 </html>

@@ -36,6 +36,10 @@ const accessEmpty = document.querySelector('#access-empty');
 const accessCount = document.querySelector('#access-count');
 const refreshAccessButton = document.querySelector('#refresh-access-button');
 const accessManagerField = document.querySelector('#access-manager-field');
+const accessRegionalRole = document.querySelector('#access-regional-role');
+const accessRegionalField = document.querySelector('#access-regional-field');
+const accessRegionalSelect = accessRegionalField.querySelector('select');
+const accessRegionalCodes = document.querySelector('#access-regional-codes');
 const accessStoresField = document.querySelector('#access-stores-field');
 const accessStoreSearch = document.querySelector('#access-store-search');
 const accessStoreList = document.querySelector('#access-store-list');
@@ -133,6 +137,8 @@ let accessStores = [];
 let editingAccessUser = null;
 let currentAccessProfile = null;
 let accessBackendSupportsScopes = false;
+let accessBackendSupportsEmailEdit = false;
+let accessRegionals = new Map();
 const accessSelectedStoreCodes = new Set();
 let administrativeRows = [];
 let pendingAdministrativeImport = null;
@@ -1705,7 +1711,7 @@ function formatAccessDate(value) {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('pt-BR');
 }
 
-const accessRoleLabels = { ADMINISTRADOR: 'Administrador', GERENTE_NEGOCIO: 'Gerente de Negócio', LOJA: 'Loja' };
+const accessRoleLabels = { ADMINISTRADOR: 'Administrador', GERENTE_NEGOCIO: 'Gerente de Negócio', LOJA: 'Loja', REGIONAL: 'Regional' };
 const accessPermissionLabels = { acoes: 'Revisão', vendedores: 'Vendedores', 'bd-vendedores': 'BD Vendedor', administrativo: 'Análise', 'gestao-banco': 'Gestão BD', acessos: 'Controle de Acesso' };
 
 function renderAccessStoreOptions(query = '') {
@@ -1721,10 +1727,22 @@ function renderAccessStoreOptions(query = '') {
 
 function selectedAccessStores() { return [...accessSelectedStoreCodes]; }
 
+function renderAccessRegionalCodes() {
+  const codes = accessRegionals.get(accessRegionalSelect.value);
+  accessRegionalCodes.textContent = codes?.length ? `Códigos de loja: ${codes.join(', ')}` : '';
+}
+
 function updateAccessFormScope() {
   const role = accessForm.elements.access_role.value;
   accessManagerField.hidden = role !== 'GERENTE_NEGOCIO';
   accessStoresField.hidden = role !== 'LOJA';
+  accessRegionalField.hidden = role !== 'REGIONAL';
+  accessRegionalSelect.required = role === 'REGIONAL';
+  accessRegionalSelect.disabled = role !== 'REGIONAL';
+  renderAccessRegionalCodes();
+  const notify = accessForm.elements.notify_new_registration;
+  notify.disabled = role === 'REGIONAL';
+  if (notify.disabled) notify.checked = false;
   accessManagerField.querySelector('select').required = role === 'GERENTE_NEGOCIO';
   document.querySelectorAll('.admin-permission input').forEach((input) => {
     const allowed = role === 'ADMINISTRADOR';
@@ -1737,7 +1755,7 @@ function resetAccessForm() {
   editingAccessUser = null;
   accessSelectedStoreCodes.clear();
   accessForm.reset();
-  accessForm.elements.email.disabled = false;
+  accessForm.elements.email.readOnly = false;
   accessForm.elements.password.required = true;
   accessForm.elements.password.closest('label').hidden = false;
   accessCancelEdit.hidden = true;
@@ -1749,11 +1767,12 @@ function resetAccessForm() {
 function editAccessUser(user) {
   editingAccessUser = user;
   accessForm.elements.email.value = user.email;
-  accessForm.elements.email.disabled = true;
+  accessForm.elements.email.readOnly = !accessBackendSupportsEmailEdit;
   accessForm.elements.password.required = false;
   accessForm.elements.password.closest('label').hidden = true;
   accessForm.elements.access_role.value = user.access_role;
   accessForm.elements.manager.value = user.manager || '';
+  accessRegionalSelect.value = user.regional || '';
   accessForm.elements.notify_new_registration.checked = user.notify_new_registration === true;
   accessForm.querySelectorAll('input[name="permission"]').forEach((input) => { input.checked = user.permissions?.[input.value] === true; });
   renderAccessStoreOptions();
@@ -1770,7 +1789,18 @@ function accessPayloadFromForm() {
   const data = Object.fromEntries(new FormData(accessForm));
   const permissions = {};
   accessForm.querySelectorAll('input[name="permission"]').forEach((input) => { permissions[input.value] = input.checked; });
-  return { ...data, email: editingAccessUser?.email || data.email, id: editingAccessUser?.id, active: editingAccessUser?.active ?? true, notify_new_registration: data.notify_new_registration === 'true', manager: data.manager || null, store_codes: selectedAccessStores(), permissions };
+  return {
+    ...data,
+    email: editingAccessUser?.email || data.email,
+    new_email: editingAccessUser && accessBackendSupportsEmailEdit ? data.email : undefined,
+    id: editingAccessUser?.id,
+    active: editingAccessUser?.active ?? true,
+    notify_new_registration: data.notify_new_registration === 'true',
+    manager: data.manager || null,
+    regional: data.regional || undefined,
+    store_codes: selectedAccessStores(),
+    permissions
+  };
 }
 
 function renderAccessUsers() {
@@ -1780,7 +1810,13 @@ function renderAccessUsers() {
     const row = document.createElement('tr');
     const statusClass = user.active ? 'active' : 'inactive';
     const statusText = user.active ? 'Ativo' : 'Desativado';
-    const scope = user.access_role === 'GERENTE_NEGOCIO' ? user.manager : user.access_role === 'LOJA' ? `${(user.store_codes || []).length} loja(s): ${(user.store_codes || []).join(', ')}` : 'Todos os GNs e lojas';
+    let scope = 'Todos os GNs e lojas';
+    if (user.access_role === 'GERENTE_NEGOCIO') scope = user.manager;
+    if (user.access_role === 'LOJA') scope = `${(user.store_codes || []).length} loja(s): ${(user.store_codes || []).join(', ')}`;
+    if (user.access_role === 'REGIONAL') {
+      const codes = accessRegionals.get(user.regional) || [];
+      scope = codes.length ? `${user.regional} · ${codes.join(', ')}` : user.regional;
+    }
     const menus = Object.entries(user.permissions || {}).filter(([, allowed]) => allowed).map(([key]) => accessPermissionLabels[key] || key).join(', ') || 'Nenhum';
     row.innerHTML = `<td><strong>${escapeHtml(user.email || 'Sem e-mail')}</strong><small>${user.last_sign_in_at ? `Último acesso: ${formatAccessDate(user.last_sign_in_at)}` : 'Ainda não acessou'}</small></td><td><strong>${escapeHtml(accessRoleLabels[user.access_role] || user.access_role)}</strong></td><td class="access-scope-cell">${escapeHtml(scope)}</td><td class="access-menus-cell">${escapeHtml(menus)}</td><td><span class="access-status ${statusClass}">${statusText}</span></td><td>${formatAccessDate(user.created_at)}</td><td><div class="access-row-actions"><button class="button secondary access-edit" type="button">Editar</button><button class="button secondary access-toggle" type="button">${user.active ? 'Desativar' : 'Ativar'}</button><button class="button secondary access-revoke" type="button">Revogar sessões</button></div></td>`;
     row.querySelector('.access-edit').addEventListener('click', () => editAccessUser(user));
@@ -1828,6 +1864,16 @@ async function loadAccessUsers() {
   try {
     const result = await accessApi();
     accessBackendSupportsScopes = Array.isArray(result?.managers) && Array.isArray(result?.stores);
+    accessBackendSupportsEmailEdit = result?.email_edit_available === true;
+    accessRegionals = new Map((result?.regionals || []).map(({ name, codes }) => [name, codes]));
+    accessRegionalRole.hidden = !accessRegionals.size;
+    accessRegionalRole.querySelector('input').disabled = !accessRegionals.size;
+    const selectedRegional = accessRegionalSelect.value;
+    accessRegionalSelect.replaceChildren(new Option('Selecione uma regional', ''));
+    for (const name of accessRegionals.keys()) accessRegionalSelect.add(new Option(name, name));
+    accessRegionalSelect.value = accessRegionals.has(selectedRegional) ? selectedRegional : '';
+    renderAccessRegionalCodes();
+    if (editingAccessUser) accessForm.elements.email.readOnly = !accessBackendSupportsEmailEdit;
     accessUsers = (result?.users || []).map((user) => user.access_role ? user : ({
       ...user,
       access_role: 'ADMINISTRADOR',
@@ -2009,9 +2055,18 @@ accessForm.addEventListener('submit', async (event) => {
     if (!accessBackendSupportsScopes) throw new Error('A lista foi carregada, mas o backend de permissões ainda não foi atualizado. Aplique a migração e publique a função manage-users antes de salvar.');
     const payload = accessPayloadFromForm();
     if (payload.access_role === 'LOJA' && !payload.store_codes.length) throw new Error('Selecione pelo menos uma loja autorizada.');
-    await accessApi(editingAccessUser ? 'PATCH' : 'POST', payload);
-    showToast(editingAccessUser ? 'Permissões atualizadas com sucesso.' : 'Novo usuário cadastrado com sucesso.');
+    if (payload.access_role === 'REGIONAL' && !accessRegionals.has(payload.regional)) throw new Error('Selecione a regional autorizada.');
+    const result = await accessApi(editingAccessUser ? 'PATCH' : 'POST', payload);
+    const message = result?.email_changed
+      ? result.permissions_updated ? 'E-mail e permissões atualizados.' : 'E-mail atualizado. Revise e salve as permissões novamente.'
+      : editingAccessUser ? 'Permissões atualizadas com sucesso.' : 'Novo usuário cadastrado com sucesso.';
     resetAccessForm();
+    if (result?.sign_in_again) {
+      logoutButton.click();
+      showToast(`${message} Entre novamente com o novo e-mail.`);
+      return;
+    }
+    showToast(message);
     await loadAccessUsers();
   } catch (error) {
     showToast(error.message || 'Não foi possível cadastrar o usuário.');
@@ -2022,6 +2077,7 @@ accessForm.addEventListener('submit', async (event) => {
 
 accessForm.addEventListener('change', (event) => {
   if (event.target.name === 'access_role') updateAccessFormScope();
+  if (event.target === accessRegionalSelect) renderAccessRegionalCodes();
 });
 accessStoreSearch.addEventListener('input', () => renderAccessStoreOptions(accessStoreSearch.value));
 accessStoreList.addEventListener('change', (event) => {
